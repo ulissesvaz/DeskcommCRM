@@ -41,6 +41,7 @@
     "agenda": [
       "DELETE /api/v1/agenda/agendamentos",
       "DELETE /api/v1/agenda/excecoes",
+      "DELETE /api/v1/agenda/microsoft/desconectar",
       "DELETE /api/v1/agenda/tipos",
       "GET /api/v1/agenda/agendamentos",
       "GET /api/v1/agenda/agendamentos/[id]",
@@ -50,6 +51,9 @@
       "GET /api/v1/agenda/excecoes",
       "GET /api/v1/agenda/horarios-livres",
       "GET /api/v1/agenda/lista-de-espera",
+      "GET /api/v1/agenda/microsoft/calendarios",
+      "GET /api/v1/agenda/microsoft/callback",
+      "GET /api/v1/agenda/microsoft/connect",
       "GET /api/v1/agenda/painel-do-dia",
       "GET /api/v1/agenda/pessoas",
       "GET /api/v1/agenda/servicos",
@@ -58,6 +62,7 @@
       "PATCH /api/v1/agenda/agendamentos",
       "PATCH /api/v1/agenda/configuracao",
       "PATCH /api/v1/agenda/lista-de-espera",
+      "PATCH /api/v1/agenda/microsoft/calendarios",
       "PATCH /api/v1/agenda/tipos",
       "POST /api/v1/agenda/agendamentos",
       "POST /api/v1/agenda/agendamentos/[id]/google/resolver",
@@ -1812,7 +1817,7 @@
         {
           "nome": "personalizacaoProspeccaoSchema",
           "origem": "@/lib/prospecting/personalizar",
-          "hash": "c7bb8a3c6c5549c0"
+          "hash": "0a368279f92c0c60"
         }
       ],
       "resposta": []
@@ -1832,7 +1837,7 @@
         {
           "nome": "channelRoutingPatchSchema",
           "origem": "@/lib/schemas/routing",
-          "hash": "42fba74672aad920"
+          "hash": "c90495b58f433d80"
         }
       ],
       "resposta": []
