@@ -15,6 +15,7 @@ import type { AppDaMicrosoft } from "./config";
 import {
   assinaturaDoCompromisso,
   corpoDoEventoNovo,
+  linkDoTeams,
   mudancaDoEvento,
   type CompromissoParaOutlook,
 } from "./escrita";
@@ -141,7 +142,10 @@ async function compromissoParaOutlook(
     inicio: a.starts_at,
     fim: a.ends_at,
     situacao: a.status === "pending" ? "pending" : "confirmed",
-    local: a.meeting_url || a.location_details,
+    // No Teams o link nasce da própria criação do evento: usá-lo como local
+    // mudaria o texto a cada volta e o evento seria reescrito sem necessidade.
+    local: a.location_kind === "microsoft_teams" ? a.location_details : a.meeting_url || a.location_details,
+    comReuniaoNoTeams: a.location_kind === "microsoft_teams",
     emailDoContato: contato?.email,
     nomeDoContato: contato?.name,
     emailDoConvidado: a.guest_email,
@@ -248,9 +252,44 @@ export async function publicarNoOutlook(
     }
     const graph = graphDaMicrosoft(await acessoValido(db, app, conexao, deps), deps.buscar);
 
+    /**
+     * O link do Teams vai para as mesmas colunas do Meet, e é só então que lembrete,
+     * tela e agente passam a vê-lo. Sem link na resposta (conta sem Teams), a falha
+     * fica registrada em vez de o compromisso esperar para sempre.
+     */
+    const guardarLinkDoTeams = async (evento: EventoPublicado) => {
+      if (a.location_kind !== "microsoft_teams") return;
+      const url = linkDoTeams(evento.onlineMeeting?.joinUrl);
+      const instanteAtual = agora.toISOString();
+      const write = db
+        .from("calendar_appointments")
+        .update(
+          url
+            ? {
+                meeting_state: "ready",
+                meeting_url: url,
+                meeting_last_error: null,
+                meeting_received_at: instanteAtual,
+                meeting_ready_at: instanteAtual,
+              }
+            : { meeting_state: "failed", meeting_url: null, meeting_last_error: "unsupported" },
+        )
+        .eq("organization_id", org)
+        .eq("id", a.id)
+        .eq("owner_user_id", item.user_id)
+        .eq("location_kind", "microsoft_teams")
+        .neq("status", "cancelled");
+      // Preserve edits made after the appointment was read.
+      const { error } = await (a.meeting_url === null
+        ? write.is("meeting_url", null)
+        : write.eq("meeting_url", a.meeting_url));
+      if (error) throw error;
+    };
+
     // Base sem evento = a criação foi pedida e a resposta não chegou. Se o evento
     // existe lá, ele é adotado: repetir o pedido só devolveria "duplicado".
-    if (!vinculo.event_id && vinculo.base_starts_at && vinculo.base_ends_at) {
+    const previousEventId = vinculo.event_id;
+    if (!previousEventId && vinculo.base_starts_at && vinculo.base_ends_at) {
       const de = Math.min(Date.parse(vinculo.base_starts_at), agora.getTime()) - 31 * DIA_MS;
       const ate = Math.max(Date.parse(vinculo.base_ends_at), agora.getTime()) + 366 * DIA_MS;
       const achado = (
@@ -261,6 +300,7 @@ export async function publicarNoOutlook(
         )
       ).find((e) => e.transactionId === vinculo.transaction_id);
       if (achado) {
+        await guardarLinkDoTeams(achado);
         await anotar({ event_id: achado.id, ical_uid: achado.iCalUId ?? null });
         await tirarDoEspelho(achado.iCalUId);
         vinculo.event_id = achado.id;
@@ -300,9 +340,16 @@ export async function publicarNoOutlook(
       situacao: a.status,
       ...assinatura,
     };
-    const outlook = vinculo.event_id
-      ? ladoDoOutlook(await graph.lerEvento(vinculo.event_id))
-      : null;
+    const remote = vinculo.event_id ? await graph.lerEvento(vinculo.event_id) : null;
+    const outlook = ladoDoOutlook(remote);
+    // Existing events can predate link recovery. Use the event we already fetched.
+    if (
+      previousEventId && vivo && remote && outlook &&
+      a.location_kind === "microsoft_teams" && !a.meeting_url &&
+      linkDoTeams(remote.onlineMeeting?.joinUrl)
+    ) {
+      await guardarLinkDoTeams(remote);
+    }
     const decisao =
       vinculo.state === "conflict" && vinculo.resolution
         ? decisaoDaEscolha(vinculo.resolution, crm, outlook)
@@ -345,8 +392,8 @@ export async function publicarNoOutlook(
                 appointment_seen_at: a.updated_at,
                 last_error: null,
                 synced_at: agora.toISOString(),
-                // Os dois lados voltaram a concordar: o conflito acabou.
-                ...(vinculo.state === "conflict"
+                // A recovered creation or a resolved conflict can now use batch reconciliation.
+                ...(vinculo.state === "conflict" || (vinculo.state === "pending" && base !== null)
                   ? { state: "synced", conflict_details: null, resolution: null }
                   : {}),
               },
@@ -382,6 +429,8 @@ export async function publicarNoOutlook(
           vinculo.external_calendar_id,
           corpoDoEventoNovo(paraOutlook!, transacao),
         );
+        // Until the local link is saved, the transaction ID can recover the already-created event.
+        await guardarLinkDoTeams(evento);
         await soltar({
           ...sincronizado(crm),
           transaction_id: transacao,
