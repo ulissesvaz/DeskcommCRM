@@ -127,8 +127,8 @@ export const REGISTRO_DE_IDIOMAS = [
     tagBcp47: "tr",
     subtagsDoNavegador: ["tr"],
     // O primeiro idioma com catálogo completo (`lib/i18n/traducoes/tr.json`).
-    // Entra em construção, como o chinês (doc de decisão 198): aparece quando
-    // houver a carga por idioma e a régua de telas principais (fatia 5).
+    // Entra em construção, como o chinês (doc de decisão 198). A carga por
+    // idioma e a régua de telas principais já existem; falta a promoção.
     nivel: "em_construcao",
     mantenedor: "Agenterix (@nusretbayindir-stack)",
   },
@@ -141,6 +141,20 @@ export const REGISTRO_DE_IDIOMAS = [
     // A tradução chega pelo PR #773, de @xxjjjj. Registrar o idioma antes do
     // catálogo é o que deixa o catálogo entrar sem aparecer para ninguém.
     nivel: "em_construcao",
+    mantenedor: null,
+  },
+  {
+    codigo: "fr",
+    nomeNativo: "Français",
+    rotuloCurto: "FR",
+    // `fr` e não `fr-FR`, pela mesma razão do `es`: o público é a francofonia
+    // inteira (África, Europa, Canadá), não só a França (issue #6273).
+    tagBcp47: "fr",
+    subtagsDoNavegador: ["fr"],
+    // Catálogo em `lib/i18n/traducoes/fr.json`, traduzido na ordem das telas
+    // do menu lateral; glossário em `docs/i18n/fr-glossaire.md`. Aparece com a
+    // régua de telas principais medida; o que falta cai no português.
+    nivel: "telas_principais",
     mantenedor: null,
   },
   {
